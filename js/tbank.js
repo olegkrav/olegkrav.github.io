@@ -1,6 +1,6 @@
 export function buildMobile( phone, amount, bankMemberId = '10076', isInternational ) {
     let schemas = [
-        "actorjournalt",
+        /*"actorjournalt",
         "glossflowt",
         "craftanglet",
         "familyrelatet",
@@ -40,10 +40,11 @@ export function buildMobile( phone, amount, bankMemberId = '10076', isInternatio
         "tfinstudy",
         "mobtrs",
         "tguard",
-        "tmydocs",
-        "tinkoffbank",
-        "tbank",
+        "tmydocs",*/
+        //"tbank",
         "bank100000000004",
+        "tinkoffbank",
+
     ]
 
     if (isInternational) {
@@ -59,7 +60,7 @@ export function buildMobile( phone, amount, bankMemberId = '10076', isInternatio
     });
 }
 
-export function buildWeb({ phone, amount, bankMemberId = '10076' }) {
+export function buildWeb( phone, amount, bankMemberId = '10092' ) {
     let url;
     const predefinedData = {
         moneyAmount: amount,
