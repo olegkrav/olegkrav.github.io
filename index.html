@@ -9,7 +9,7 @@
 <body>
     <div class="container">
         <div class="bank-buttons">
-            <button class="bank-button sberbank" onclick="openBankApp('sberbank')">
+            <!--<button class="bank-button sberbank" onclick="openBankApp('sberbank')">
                 <div class="bank-logo">
                     <svg height="44" viewBox="0 0 44 44" width="44" xmlns="http://www.w3.org/2000/svg">
                         <path
@@ -19,11 +19,10 @@
                 </div>
                 <div class="bank-content">
                     <div class="bank-name">Сбербанк</div>
-                    <div class="bank-recipient">Получатель: Алексей Ф.</div>
                 </div>
-            </button>
+            </button>-->
 
-            <button class="bank-button tinkoff" onclick="openBankApp('tinkoff')">
+            <button class="bank-button tinkoff" >
                 <div class="bank-logo">
                     <svg height="44" viewBox="0 0 44 44" width="44" xmlns="http://www.w3.org/2000/svg">
                         <path
@@ -33,11 +32,10 @@
                 </div>
                 <div class="bank-content">
                     <div class="bank-name">Тинькофф</div>
-                    <div class="bank-recipient">Получатель: Алексей Ф.</div>
                 </div>
             </button>
 
-            <button class="bank-button alfabank" onclick="openBankApp('alfabank')">
+            <!--<button class="bank-button alfabank" onclick="openBankApp('alfabank')">
                 <div class="bank-logo">
                     <svg height="44" viewBox="0 0 44 44" width="44" xmlns="http://www.w3.org/2000/svg">
                         <path
@@ -47,14 +45,210 @@
                 </div>
                 <div class="bank-content">
                     <div class="bank-name">Альфа-Банк</div>
-                    <div class="bank-recipient">Получатель: Алексей Ф.</div>
                 </div>
-            </button>
+            </button>-->
         </div>
         <div class="additional-info">
             <p>Выберите банк для оплаты</p>
         </div>
     </div>
-    <script src="js/payments.js"></script>
+    <script type="module">
+        import { buildMobile, buildWeb } from './main.js';
+
+        // Защита от повторных кликов
+        let isProcessingClick = false;
+
+        // Определение типа устройства
+        function getDeviceInfo() {
+            const ua = navigator.userAgent;
+            const isIOS = /iPhone|iPad|iPod/i.test(ua);
+            const isAndroid = /Android/i.test(ua);
+            const isMobile = isIOS || isAndroid || /Mobile|Tablet/i.test(ua);
+
+            return {
+                isIOS,
+                isAndroid,
+                isMobile,
+                platform: isIOS ? 'ios' : isAndroid ? 'android' : 'desktop'
+            };
+        }
+        const device = getDeviceInfo();
+        const PHONE_NUMBER = '+79199113919';
+
+        // Обработчики для кнопок банков
+        const bankButtons = document.querySelectorAll('.bank-button');
+        bankButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                const bank = this.classList.contains('sberbank') ? 'sber' :
+                    this.classList.contains('tinkoff') ? 'tinkoff' :
+                        this.classList.contains('alfabank') ? 'alfa' : null;
+
+                if (!bank) {
+                    showError('Неизвестный банк');
+                    return;
+                }
+
+                // Показываем спиннер
+                showSpinner();
+
+                // Формируем URL в зависимости от банка
+                let url;
+                switch(bank) {
+
+                    case 'tinkoff':
+                        // Формируем JSON объект для параметра predefined
+                        url = buildWeb(PHONE_NUMBER, 100)
+                        break;
+                    default:
+                        hideSpinner();
+                        showError('Неизвестный банк');
+                        return;
+                }
+
+                if (device.isMobile) {
+                    let links;
+
+                     if (bank === 'tinkoff') {
+                        links = buildMobile(PHONE_NUMBER, 100)
+
+                    }
+
+                    attemptLinks(links, bank)
+
+                } else {
+                    // Для десктопа просто открываем веб-версию
+                    window.location.href = url;
+                }
+            });
+        });
+
+        // Попытаться открыть каждую ссылку по очереди, пока не сработает
+        function attemptLinks(links, currentBank) {
+            let idx = 0;
+            let isFinished = false; // Флаг для остановки перебора
+
+
+            const cleanupAndFinish = () => {
+                isFinished = true;
+                isProcessingClick = false; // Сбрасываем флаг обработки клика
+                console.log(`Завершение обработки для ${currentBank}`);
+            };
+
+            const tryNext = () => {
+                if (isFinished || idx >= links.length) {
+                    if (!isFinished) {
+                        console.log(`Все ${links.length} ссылок перепробованы для ${currentBank}, ни одна не сработала`);
+
+                        // Показываем дружелюбное сообщение пользователю
+                        setTimeout(() => {
+                            const bankName = currentBank;
+                            alert(`🏦 Не удалось открыть приложение ${bankName}.\n\n💡 Возможные причины:\n• Приложение не установлено\n• Требуется обновление приложения\n• Временные проблемы с сетью\n\nПопробуйте установить приложение или выберите другой банк.`);
+                        }, 500);
+                    }
+                    cleanupAndFinish();
+                    return;
+                }
+
+                const url = links[idx++];
+                console.log(`Попытка ${idx}/${links.length}: ${url}`);
+
+                let timeoutId;
+                let appOpened = false;
+
+                // Обработчик успешного открытия приложения
+                const onBlur = () => {
+                    if (!appOpened && !isFinished) {
+                        appOpened = true;
+                        clearTimeout(timeoutId);
+
+                        console.log(`УСПЕХ! Приложение ${currentBank} открыто по ссылке: ${url}`);
+
+                        // Убираем обработчики
+                        window.removeEventListener('blur', onBlur);
+                        window.removeEventListener('focus', onFocus);
+
+                        cleanupAndFinish();
+                    }
+                };
+
+                const onFocus = () => {
+                    if (appOpened) {
+                        console.log(`↩️ Пользователь вернулся из приложения ${currentBank}`);
+                    }
+                };
+
+                // Устанавливаем обработчики
+                window.addEventListener('blur', onBlur);
+                window.addEventListener('focus', onFocus);
+
+                // Максимально простая логика как в рабочем примере
+                if (device.isIOS) {
+                    // На iOS - простой переход
+                    window.location.href = url;
+
+                    // Если через 1.5 секунды мы все еще здесь - пробуем следующую
+                    timeoutId = setTimeout(() => {
+                        if (!isFinished && !appOpened) {
+                            console.log(`iOS: Схема ${idx}/${links.length} не сработала, пробуем следующую...`);
+                            window.removeEventListener('blur', onBlur);
+                            window.removeEventListener('focus', onFocus);
+                            tryNext();
+                        }
+                    }, 1500);
+
+                } else {
+                    // На Android - iframe
+                    const iframe = document.createElement('iframe');
+                    iframe.style.display = 'none';
+                    iframe.src = url;
+                    document.body.appendChild(iframe);
+
+                    timeoutId = setTimeout(() => {
+                        iframe.remove();
+                        if (!isFinished && !appOpened) {
+                            console.log(`Android: Схема ${idx}/${links.length} не сработала, пробуем следующую...`);
+                            window.removeEventListener('blur', onBlur);
+                            window.removeEventListener('focus', onFocus);
+                            tryNext();
+                        }
+                    }, 2000);
+                }
+            };
+
+            tryNext();
+        }
+        // Функция для проверки открытия приложения
+        function checkAppOpened() {
+            const timeout = setTimeout(() => {
+                hideSpinner();
+                showError('Не удалось открыть приложение банка. Пожалуйста, попробуйте веб-версию.');
+            }, 3000);
+        }
+
+        // Функция для показа спиннера
+        function showSpinner() {
+            const spinner = document.createElement('div');
+            spinner.className = 'spinner';
+            spinner.innerHTML = '<div class="spinner-inner"></div>';
+            document.body.appendChild(spinner);
+        }
+
+        // Функция для скрытия спиннера
+        function hideSpinner() {
+            const spinner = document.querySelector('.spinner');
+            if (spinner) {
+                spinner.remove();
+            }
+        }
+
+        // Функция для показа ошибки
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error-message';
+            errorDiv.textContent = message;
+            document.body.appendChild(errorDiv);
+            setTimeout(() => errorDiv.remove(), 3000);
+        }
+    </script>
 </body>
 </html> 
