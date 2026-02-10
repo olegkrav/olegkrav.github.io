@@ -192,6 +192,45 @@
             '  font-size: 13px;',
             '  margin-top: 6px;',
             '  min-height: 20px;',
+            '}',
+
+            /* Состояние загрузки кнопки */
+            '.tbank-pay-widget .tbank-pay-btn.tbank-loading {',
+            '  position: relative;',
+            '  pointer-events: none;',
+            '  cursor: default;',
+            '}',
+
+            '.tbank-pay-widget .tbank-pay-btn.tbank-loading > * {',
+            '  filter: blur(2px);',
+            '  opacity: 0.4;',
+            '  transition: filter 0.2s, opacity 0.2s;',
+            '}',
+
+            '.tbank-pay-widget .tbank-pay-btn.tbank-loading .tbank-spinner-overlay {',
+            '  filter: none;',
+            '  opacity: 1;',
+            '}',
+
+            '.tbank-spinner-overlay {',
+            '  position: absolute;',
+            '  inset: 0;',
+            '  display: flex;',
+            '  align-items: center;',
+            '  justify-content: center;',
+            '}',
+
+            '.tbank-spinner {',
+            '  width: 24px;',
+            '  height: 24px;',
+            '  border: 3px solid rgba(51, 51, 51, 0.2);',
+            '  border-top-color: #333;',
+            '  border-radius: 50%;',
+            '  animation: tbank-spin 0.7s linear infinite;',
+            '}',
+
+            '@keyframes tbank-spin {',
+            '  to { transform: rotate(360deg); }',
             '}'
         ].join('\n');
 
@@ -199,15 +238,40 @@
     }
 
     // =========================================================================
+    // Состояние загрузки кнопки
+    // =========================================================================
+
+    function setButtonLoading(btn) {
+        if (!btn || btn.classList.contains('tbank-loading')) return;
+        btn.classList.add('tbank-loading');
+
+        var overlay = document.createElement('span');
+        overlay.className = 'tbank-spinner-overlay';
+        var spinner = document.createElement('span');
+        spinner.className = 'tbank-spinner';
+        overlay.appendChild(spinner);
+        btn.appendChild(overlay);
+    }
+
+    function clearButtonLoading(btn) {
+        if (!btn) return;
+        btn.classList.remove('tbank-loading');
+        var overlay = btn.querySelector('.tbank-spinner-overlay');
+        if (overlay) overlay.remove();
+    }
+
+    // =========================================================================
     // Логика открытия приложения / сайта (из index.html)
     // =========================================================================
 
-    function attemptMobileLinks(links, onAllFailed) {
+    function attemptMobileLinks(links, onAllFailed, onDone) {
         var idx = 0;
         var isFinished = false;
 
         function cleanupAndFinish() {
+            if (isFinished) return;
             isFinished = true;
+            if (onDone) onDone();
         }
 
         function tryNext() {
@@ -270,15 +334,27 @@
         tryNext();
     }
 
-    function openPayment(phone, amount, bankMemberId) {
+    function openPayment(phone, amount, bankMemberId, btn) {
+        setButtonLoading(btn);
+
         if (device.isMobile) {
             var links = buildMobileLinks(phone, amount, bankMemberId, true);
             attemptMobileLinks(links, function () {
                 // Fallback на веб-версию, если приложение не открылось
                 window.location.href = buildWebUrl(phone, amount, bankMemberId);
+            }, function () {
+                // Разблокируем кнопку когда процесс завершён
+                clearButtonLoading(btn);
             });
         } else {
+            // На десктопе — редирект на веб-версию
+            // Оставляем загрузку, т.к. страница уходит на другой URL
             window.location.href = buildWebUrl(phone, amount, bankMemberId);
+
+            // Снимаем блокировку через 3 сек на случай если редирект не произошёл
+            setTimeout(function () {
+                clearButtonLoading(btn);
+            }, 3000);
         }
     }
 
@@ -313,7 +389,7 @@
             }, 4000);
         }
 
-        function handlePay(customAmount) {
+        function handlePay(customAmount, btn) {
             var finalAmount = customAmount != null ? customAmount : amount;
 
             if (!phoneClean) {
@@ -325,7 +401,7 @@
                 return;
             }
 
-            openPayment(phoneClean, Number(finalAmount), bankMemberId);
+            openPayment(phoneClean, Number(finalAmount), bankMemberId, btn);
         }
 
         if (showAmountInput) {
@@ -346,13 +422,14 @@
             var btn = createButton();
 
             btn.addEventListener('click', function () {
+                if (btn.classList.contains('tbank-loading')) return;
                 var val = input.value.trim();
                 if (!val || isNaN(Number(val)) || Number(val) <= 0) {
                     showError('Укажите корректную сумму');
                     input.focus();
                     return;
                 }
-                handlePay(Number(val));
+                handlePay(Number(val), btn);
             });
 
             input.addEventListener('keydown', function (e) {
@@ -368,7 +445,8 @@
             // Режим без поля ввода — только кнопка
             var btn = createButton();
             btn.addEventListener('click', function () {
-                handlePay();
+                if (btn.classList.contains('tbank-loading')) return;
+                handlePay(null, btn);
             });
             widget.appendChild(btn);
         }
