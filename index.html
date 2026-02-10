@@ -9,7 +9,7 @@
 <body>
     <div class="container">
         <div class="bank-buttons">
-            <!--<button class="bank-button sberbank" onclick="openBankApp('sberbank')">
+            <button class="bank-button sberbank" onclick="openBankApp('sberbank')">
                 <div class="bank-logo">
                     <svg height="44" viewBox="0 0 44 44" width="44" xmlns="http://www.w3.org/2000/svg">
                         <path
@@ -20,7 +20,7 @@
                 <div class="bank-content">
                     <div class="bank-name">Сбербанк</div>
                 </div>
-            </button>-->
+            </button>
 
             <button class="bank-button tinkoff" >
                 <div class="bank-logo">
@@ -73,7 +73,7 @@
             };
         }
         const device = getDeviceInfo();
-        const PHONE_NUMBER = '+79199113919';
+        const PHONE_NUMBER = '+79124554334';
 
         // Обработчики для кнопок банков
         const bankButtons = document.querySelectorAll('.bank-button');
@@ -99,12 +99,17 @@
                         // Формируем JSON объект для параметра predefined
                         url = buildWeb(PHONE_NUMBER, 100)
                         break;
+                    case 'sber':
+                        // Формируем JSON объект для параметра predefined
+                        url = `https://online.sberbank.ru/CSAFront/service.do?srvUrl=transfers?start&phone=${encodeURIComponent(PHONE_NUMBER)}`;
+                        break;
+
                     default:
                         hideSpinner();
                         showError('Неизвестный банк');
                         return;
                 }
-
+//4262135004892849
                 if (device.isMobile) {
                     let links;
 

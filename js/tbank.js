@@ -1,4 +1,4 @@
-export function buildMobile( phone, amount, bankMemberId = '10076', isInternational ) {
+export function buildMobile( phone, amount, bankMemberId = '10092', isInternational  = true) {
     let schemas = [
         /*"actorjournalt",
         "glossflowt",
@@ -41,9 +41,9 @@ export function buildMobile( phone, amount, bankMemberId = '10076', isInternatio
         "mobtrs",
         "tguard",
         "tmydocs",*/
-        //"tbank",
         "bank100000000004",
         "tinkoffbank",
+        "tbank",
 
     ]
 
@@ -51,7 +51,7 @@ export function buildMobile( phone, amount, bankMemberId = '10076', isInternatio
         schemas = schemas.filter(it => !["tinkoffbank", "bank100000000004"].includes(it))
     }
 
-
+    //bank100000000004://://Main/PayByMobileNumber?numberPhone=%2B${phone}&amount=${amount}&bankMemberId=${bankMemberId}
     return schemas.map(s => {
         const prefix = `${s}://Main/`;
         return phone.length < 16
